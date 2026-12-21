@@ -15,17 +15,17 @@
 package providerconfighttp_test
 
 import (
+	"time"
+
 	"github.com/vincentfree/opentelemetry/providerconfig"
 	"github.com/vincentfree/opentelemetry/providerconfig/providerconfighttp"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp"
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
-	"go.opentelemetry.io/otel/log/global"
 	"go.opentelemetry.io/otel/sdk/log"
 	"go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/trace"
-	"time"
 )
 
 func ExampleNew() {
@@ -39,7 +39,7 @@ func ExampleNew() {
 	// set providers
 	otel.SetTracerProvider(provider.TraceProvider())
 	otel.SetMeterProvider(provider.MetricProvider())
-	global.SetLoggerProvider(provider.LogProvider())
+	otel.SetLoggerProvider(provider.LogProvider())
 
 	// shutdown all providers
 	provider.ShutdownAll()

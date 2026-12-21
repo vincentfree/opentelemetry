@@ -15,18 +15,18 @@
 package providerconfig_test
 
 import (
+	"time"
+
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/vincentfree/opentelemetry/providerconfig"
 	"github.com/vincentfree/opentelemetry/providerconfig/providerconfignoop"
 	prombridge "go.opentelemetry.io/contrib/bridges/prometheus"
 	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/log/global"
 	"go.opentelemetry.io/otel/propagation"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
-	"time"
 )
 
 // initializing through main and manually setting the providers.
@@ -50,7 +50,7 @@ func ExampleNew() {
 	otel.SetMeterProvider(provider.MetricProvider())
 
 	// logs
-	global.SetLoggerProvider(provider.LogProvider())
+	otel.SetLoggerProvider(provider.LogProvider())
 }
 
 func ExampleWithApplicationName() {

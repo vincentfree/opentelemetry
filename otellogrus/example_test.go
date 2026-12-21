@@ -52,52 +52,52 @@ func ExampleAddTracingContextWithAttributes() {
 
 func ExampleWithAttributes() {
 	option := otellogrus.WithAttributes(attribute.String("test", "value"), attribute.Bool("isValid", true))
-	otellogrus.SetLogOptions(option)
+	logger := otellogrus.NewWithLogOptions(option)
 
 	tracer := otel.Tracer("otellogrus/example")
 	_, span := tracer.Start(context.Background(), "example-span")
 
-	logrus.WithFields(otellogrus.AddTracingContext(span)).Info("in case of a success")
+	logger.WithFields(otellogrus.AddTracingContext(span)).Info("in case of a success")
 
 	// or in the case of an error
 	err := errors.New("example error")
-	logrus.WithFields(otellogrus.AddTracingContext(span, err)).Info("in case of a failure")
+	logger.WithFields(otellogrus.AddTracingContext(span, err)).Info("in case of a failure")
 }
 
 func ExampleWithAttributePrefix() {
-	otellogrus.SetLogOptions(otellogrus.WithAttributePrefix("prefix"))
+	otellogrus.NewWithLogOptions(otellogrus.WithAttributePrefix("prefix"))
 	// use AddTracingContext or AddTracingContextWithAttributes
 }
 
 func ExampleWithServiceName() {
-	otellogrus.SetLogOptions(otellogrus.WithServiceName("example-service"))
+	otellogrus.NewWithLogOptions(otellogrus.WithServiceName("example-service"))
 	// use AddTracingContext or AddTracingContextWithAttributes
 }
 
-func ExampleWithSpanID() {
-	otellogrus.SetLogOptions(otellogrus.WithSpanIDName("span-id"))
+func ExampleWithSpanIDName() {
+	_ = otellogrus.NewWithLogOptions(otellogrus.WithSpanIDName("span-id"))
 	// use AddTracingContext or AddTracingContextWithAttributes
 }
 
-func ExampleWithTraceID() {
-	otellogrus.SetLogOptions(otellogrus.WithTraceIDName("trace-id"))
+func ExampleWithTraceIDName() {
+	_ = otellogrus.NewWithLogOptions(otellogrus.WithTraceIDName("trace-id"))
 	// use AddTracingContext or AddTracingContextWithAttributes
 }
 
 func ExampleSetLogOptions() {
 	option := otellogrus.WithAttributes(attribute.String("test", "value"), attribute.Bool("isValid", true))
 	// use of SetLogOptions
-	otellogrus.SetLogOptions(option)
+	logger := otellogrus.NewWithLogOptions(option)
 
-	// set up tracer
+	// set up a tracer
 	tracer := otel.Tracer("otellogrus/example")
 	_, span := tracer.Start(context.Background(), "example-span")
 
-	logrus.WithFields(otellogrus.AddTracingContext(span)).Info("in case of a success")
+	logger.WithFields(otellogrus.AddTracingContext(span)).Info("in case of a success")
 
 	// or in the case of an error
 	err := errors.New("example error")
-	logrus.WithFields(otellogrus.AddTracingContext(span, err)).Info("in case of a failure")
+	logger.WithFields(otellogrus.AddTracingContext(span, err)).Info("in case of a failure")
 }
 
 func ExampleNew() {

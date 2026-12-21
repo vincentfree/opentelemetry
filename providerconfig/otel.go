@@ -17,17 +17,17 @@ package providerconfig
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"os"
+
 	"go.opentelemetry.io/contrib/bridges/prometheus"
 	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/log/global"
 	"go.opentelemetry.io/otel/propagation"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
-	"log/slog"
-	"os"
 )
 
 var (
@@ -287,7 +287,8 @@ func New(options ...Option) Provider {
 	}
 
 	if cfg.logInit && !cfg.disableLogs {
-		global.SetLoggerProvider(logProvider)
+		otel.SetLoggerProvider(logProvider)
+
 	}
 
 	hooks := NewShutdownHooks(

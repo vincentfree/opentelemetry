@@ -12,9 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-go 1.23
-
-toolchain go1.23.3
+go 1.26.0
 
 use (
 	.
