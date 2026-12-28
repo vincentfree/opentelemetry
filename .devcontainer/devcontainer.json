@@ -3,13 +3,15 @@
 {
 	"name": "Go",
 	// Or use a Dockerfile or Docker Compose file. More info: https://containers.dev/guide/dockerfile
-	"image": "mcr.microsoft.com/devcontainers/go:1-1.24-bookworm",
+	"image": "mcr.microsoft.com/devcontainers/go:1-1.27-bookworm",
 
 	// Features to add to the dev container. More info: https://containers.dev/features.
 	"features": {
 		"ghcr.io/devcontainers/features/docker-in-docker:2": {},
 		"ghcr.io/devcontainers/features/github-cli:1": {},
-		"ghcr.io/devcontainers/features/go:1": {}
+		"ghcr.io/devcontainers/features/go:1": {
+      "version": "latest"
+    }
 	},
 
 	// Use 'forwardPorts' to make a list of ports inside the container available locally.
@@ -21,6 +23,9 @@
 	// Configure tool-specific properties.
 	"customizations": {
 		"jetbrains": {
+      "settings": {
+        "com.intellij:app:HttpConfigurable.use_proxy_pac": true
+      },
 			"backend": "GoLand"
 		},
 		"vscode": {

@@ -59,8 +59,48 @@ type Logger struct {
 }
 
 type loggerConfig struct {
-	formatter *logrus.Formatter
-	level     logrus.Level
+	formatter     *logrus.Formatter
+	level         logrus.Level
+	logOptions    []LogOption
+	logOptionsSet bool
+}
+
+/*
+New creates a new Logger with given options.
+
+Parameters:
+  - options (LoggerOption): Variadic configuration options for Logger.
+
+Return:
+  - A pointer to new Logger.
+*/
+func New(options ...LoggerOption) *Logger {
+	l := defaultLogger()
+	c := &loggerConfig{level: logrus.InfoLevel}
+
+	for _, opt := range options {
+		opt(c)
+	}
+
+	if c.logOptionsSet {
+		l = initLogger(c.logOptions)
+	}
+
+	if c.formatter != nil {
+		l.Formatter = *c.formatter
+	}
+
+	// always set the level, the default is info
+	l.Level = c.level
+
+	return l
+}
+
+// NewWithLogOptions creates a new Logger with given LogOptions.
+func NewWithLogOptions(options ...LogOption) *Logger {
+	logger := initLogger(options)
+	_logger = logger
+	return logger
 }
 
 func defaultLogger() *Logger {
@@ -134,8 +174,6 @@ func initLogger(options []LogOption) *Logger {
 			logger.Logger.AddHook(config.hook)
 		}
 	}
-
-	_logger = logger
 
 	return logger
 }
@@ -229,11 +267,11 @@ func (l *Logger) addTraceContextWithAttributes(span trace.Span, attributes []att
 			case attribute.STRINGSLICE:
 				fields[l.defaultAttrPrefix+"."+string(attr.Key)] = attr.Value.AsStringSlice()
 			default:
-				if attr.Value.Type() != attribute.INVALID {
+				if attr.Value.Type() != attribute.EMPTY {
 					l.WithFields(logrus.Fields{
 						"attribute_key":   string(attr.Key),
 						"attribute_value": attr.Value,
-					}).Debug("invalid attribute value type")
+					}).Debug("empty attribute value type")
 				}
 				continue
 			}
@@ -300,34 +338,22 @@ func WithFormatter(formatter logrus.Formatter) LoggerOption {
 	}
 }
 
-/*
-New creates a new Logger with given options.
-
-Parameters:
-  - options (LoggerOption): Variadic configuration options for Logger.
-
-Return:
-  - A pointer to new Logger.
-*/
-func New(options ...LoggerOption) *Logger {
-	l := defaultLogger()
-	c := &loggerConfig{level: logrus.InfoLevel}
-	for _, opt := range options {
-		opt(c)
+// WithLogOptions sets the log options in the logger configuration.
+//
+// It receives a variadic list of LogOption values as a parameter.
+//
+// Args:
+//
+//	options ([]LogOption): The log options to store in the logger configuration.
+//
+// Returns:
+//
+//	LoggerOption: Returns a function which modifies the 'logOptions' attribute of a loggerConfig instance.
+func WithLogOptions(options ...LogOption) LoggerOption {
+	return func(c *loggerConfig) {
+		c.logOptions = options
+		c.logOptionsSet = true
 	}
-
-	if c.formatter != nil {
-		l.Formatter = *c.formatter
-	}
-	// always set the level, the default is info
-	l.Level = c.level
-
-	return l
-}
-
-// NewWithLogOptions creates a new Logger with given LogOptions.
-func NewWithLogOptions(options ...LogOption) *Logger {
-	return initLogger(options)
 }
 
 // WithTracingContext is a method on the Logger type. It uses the

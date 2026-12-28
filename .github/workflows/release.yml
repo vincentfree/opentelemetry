@@ -1,0 +1,64 @@
+name: Go module release
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Preview candidates first; select release only after reviewing the suggestion
+        type: choice
+        options:
+          - preview
+          - release
+        default: preview
+        required: true
+      modules:
+        description: Comma-separated module directories; leave empty to select all changed modules
+        type: string
+        required: false
+      bump:
+        description: Suggested version increment
+        type: choice
+        options:
+          - patch
+          - minor
+        default: patch
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: inputs.mode == 'preview'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Show release suggestions
+        env:
+          MODULES: ${{ inputs.modules }}
+          BUMP: ${{ inputs.bump }}
+        run: python3 scripts/go_release.py --modules "$MODULES" --bump "$BUMP"
+
+  release:
+    if: inputs.mode == 'release' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Validate, test, and publish selected modules
+        env:
+          MODULES: ${{ inputs.modules }}
+          BUMP: ${{ inputs.bump }}
+        run: python3 scripts/go_release.py --release --modules "$MODULES" --bump "$BUMP"
