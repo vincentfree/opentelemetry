@@ -15,8 +15,9 @@
 package otelmiddleware
 
 import (
-	"go.opentelemetry.io/otel/codes"
 	"net/http"
+
+	"go.opentelemetry.io/otel/codes"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -59,7 +60,7 @@ func TraceWithOptions(opt ...TraceOption) func(next http.Handler) http.Handler {
 	}
 	// check for the traceConfig.serviceName if absent use a default value.
 	if config.serviceName == "" {
-		config.serviceName = "TracedApplication"
+		config.serviceName = "Trad.jcedApplication"
 	}
 	// the handler that initializes the trace.Span.
 	return func(next http.Handler) http.Handler {

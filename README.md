@@ -1,12 +1,11 @@
 # OpenTelemetry extensions
 
-
 [![Go](https://github.com/vincentfree/opentelemetry/actions/workflows/go.yml/badge.svg)](https://github.com/vincentfree/opentelemetry/actions/workflows/go.yml)
 [![CodeQL](https://github.com/vincentfree/opentelemetry/actions/workflows/codeql.yml/badge.svg)](https://github.com/vincentfree/opentelemetry/actions/workflows/codeql.yml)
 [![Dependency Review](https://github.com/vincentfree/opentelemetry/actions/workflows/dependency-review.yml/badge.svg)](https://github.com/vincentfree/opentelemetry/actions/workflows/dependency-review.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/vincentfree/opentelemetry/otelmiddleware.svg)](https://pkg.go.dev/github.com/vincentfree/opentelemetry)
 
-These libraries are ment as extensions for the Open Telemetry project. 
+These libraries are ment as extensions for the Open Telemetry project.
 They provide functionality that makes working with traces, and logs easier.
 
 Currently, there is support for:
@@ -35,19 +34,9 @@ BenchmarkZerologTraceWithAttr-10      1254688       952.4 ns/op      312 B/op   
 
 > pre Go 1.21(slog was based on the golang.org/x/exp version not log/slog)
 
-
 ### Release process
 
-Update VERSIONS.md file, increase number accordingly. Create a release tag using the following command
-
-```shell
-git tag -a otelslog/v0.0.0 -sm 'message'
-git push origin otelslog/v0.0.0
-```
-For any other submodule replace the `otelslog` name with the right subproject name.
-
-When the tag is pushed, the proxy can be triggered to update as follows
-
-```shell
-curl https://proxy.golang.org/github.com/vincentfree/opentelemetry/otelzerolog/@v/v0.0.0.info
-```
+Preview changed Go modules and their suggested tags with `python3 scripts/go_release.py`. The script can release one
+module or a selected group after validating that it matches a clean, freshly fetched `main` checkout and that each
+selected module builds and tests. See [the Go release skill](.agents/go-release/SKILL.md) for the approval flow and
+module selection details, or run the **Go module release** workflow on GitHub Actions (`preview` is the default mode).

@@ -15,26 +15,26 @@
 package otellogrus
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/sirupsen/logrus"
-	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/attribute"
-	"golang.org/x/exp/constraints"
 	"io"
 	"os"
 	"reflect"
 	"testing"
+
+	"github.com/sirupsen/logrus"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 )
 
-func TestSetLogOptions(t *testing.T) {
+func TestWithServiceName(t *testing.T) {
 	serviceName := "test-service"
-	SetLogOptions(WithServiceName(serviceName))
 	_, span := otel.Tracer("test").Start(context.Background(), serviceName)
 
-	out := captureLog(t, func(logger *logrus.Logger) {
-		logger.WithFields(AddTracingContext(span)).Info("test")
+	out := captureWithLogOptions(t, []LogOption{WithServiceName(serviceName)}, func(logger *Logger) {
+		logger.WithTracingContext(span).Info("test")
 	})
 
 	data := logToMap(t, out)
@@ -42,25 +42,17 @@ func TestSetLogOptions(t *testing.T) {
 	idCheck(t, "traceID", data["traceID"], 32)
 	idCheck(t, "spanID", data["spanID"], 16)
 
-	if v, ok := data["service.name"].(string); ok {
-		if v != serviceName {
-			t.Errorf("expected %s, but was %s", serviceName, v)
-		}
+	if v, ok := data["service.name"].(string); !ok || v != serviceName {
+		t.Errorf("expected service.name=%s, got: %v", serviceName, data["service.name"])
 	}
 }
 
 func TestWithSpanID(t *testing.T) {
 	id := "testSpanID"
-	// given a new span ID name
-	SetLogOptions(WithSpanID(id))
-	t.Cleanup(func() {
-		SetLogOptions(WithSpanID("spanID"))
-	})
-
 	_, span := otel.Tracer("test").Start(context.Background(), "serviceName")
 	// when a log with AddTracingContext is preformed
-	out := captureLog(t, func(logger *logrus.Logger) {
-		logger.WithFields(AddTracingContext(span)).Info("test")
+	out := captureWithLogOptions(t, []LogOption{WithSpanIDName(id)}, func(logger *Logger) {
+		logger.WithTracingContext(span).Info("test")
 	})
 
 	data := logToMap(t, out)
@@ -71,16 +63,10 @@ func TestWithSpanID(t *testing.T) {
 
 func TestWithTraceID(t *testing.T) {
 	id := "testTraceID"
-	// given a new span ID name
-	SetLogOptions(WithTraceID(id))
-	t.Cleanup(func() {
-		SetLogOptions(WithTraceID("traceID"))
-	})
-
 	_, span := otel.Tracer("test").Start(context.Background(), "serviceName")
 	// when a log with AddTracingContext is preformed
-	out := captureLog(t, func(logger *logrus.Logger) {
-		logger.WithFields(AddTracingContext(span)).Info("test")
+	out := captureWithLogOptions(t, []LogOption{WithTraceIDName(id)}, func(logger *Logger) {
+		logger.WithTracingContext(span).Info("test")
 	})
 
 	data := logToMap(t, out)
@@ -90,12 +76,10 @@ func TestWithTraceID(t *testing.T) {
 }
 
 func TestWithAttributes(t *testing.T) {
-	SetLogOptions(WithAttributes(attribute.String("test", "value"), attribute.Bool("isValid", true)))
-
 	_, span := otel.Tracer("test").Start(context.Background(), "serviceName")
 	// when a log with AddTracingContext is preformed
-	out := captureLog(t, func(logger *logrus.Logger) {
-		logger.WithFields(AddTracingContext(span)).Info("test")
+	out := captureWithLogOptions(t, []LogOption{WithAttributes(attribute.String("test", "value"), attribute.Bool("isValid", true))}, func(logger *Logger) {
+		logger.WithTracingContext(span).Info("test")
 	})
 
 	data := logToMap(t, out)
@@ -117,12 +101,10 @@ func TestWithAttributes(t *testing.T) {
 }
 
 func TestWithAttributePrefix(t *testing.T) {
-	SetLogOptions(WithAttributes(attribute.String("test", "value")), WithAttributePrefix("testing"))
-
 	_, span := otel.Tracer("test").Start(context.Background(), "serviceName")
 	// when a log with AddTracingContext is preformed
-	out := captureLog(t, func(logger *logrus.Logger) {
-		logger.WithFields(AddTracingContext(span)).Info("test")
+	out := captureWithLogOptions(t, []LogOption{WithAttributes(attribute.String("test", "value")), WithAttributePrefix("testing")}, func(logger *Logger) {
+		logger.WithTracingContext(span).Info("test")
 	})
 
 	data := logToMap(t, out)
@@ -134,13 +116,9 @@ func TestWithAttributePrefix(t *testing.T) {
 			t.Error("the value of the attribute did not match")
 		}
 	}
-
-	// reset prefix
-	SetLogOptions(WithAttributePrefix("trace.attribute"))
 }
 
 func TestAddTracingContextWithAttributes(t *testing.T) {
-	SetLogOptions(WithAttributes(attribute.String("test", "value")))
 	localAttributes := []attribute.KeyValue{
 		attribute.Float64("localFloat64", 42.0),
 		attribute.Int64("localInt64", 42),
@@ -151,8 +129,8 @@ func TestAddTracingContextWithAttributes(t *testing.T) {
 	}
 	_, span := otel.Tracer("test").Start(context.Background(), "serviceName")
 	// when a log with AddTracingContext is preformed
-	out := captureLog(t, func(logger *logrus.Logger) {
-		logger.WithFields(AddTracingContextWithAttributes(span, localAttributes)).Info("test")
+	out := captureWithLogOptions(t, []LogOption{WithAttributes(attribute.String("test", "value"))}, func(logger *Logger) {
+		logger.WithTracingContextAndAttributes(span, localAttributes).Info("test")
 	})
 
 	data := logToMap(t, out)
@@ -207,6 +185,57 @@ func TestWithFormatter(t *testing.T) {
 	}
 }
 
+func TestWithLogOptions(t *testing.T) {
+	config := &loggerConfig{level: logrus.WarnLevel}
+	WithFormatter(&logrus.JSONFormatter{})(config)
+	formatter := config.formatter
+
+	WithLogOptions(
+		WithServiceName("first"),
+		WithServiceName("second"),
+	)(config)
+
+	if len(config.logOptions) != 2 {
+		t.Fatalf("expected 2 log options, got %d", len(config.logOptions))
+	}
+
+	logConfig := &logConfig{}
+	for _, option := range config.logOptions {
+		option(logConfig)
+	}
+	if logConfig.serviceName != "second" {
+		t.Errorf("expected later log option to set service name to second, got %q", logConfig.serviceName)
+	}
+
+	WithLogOptions()(config)
+	if len(config.logOptions) != 0 {
+		t.Errorf("expected empty log options to replace stored options, got %d", len(config.logOptions))
+	}
+	if config.level != logrus.WarnLevel {
+		t.Errorf("expected logger level to remain %s, got %s", logrus.WarnLevel, config.level)
+	}
+	if config.formatter != formatter {
+		t.Errorf("expected formatter to remain unchanged")
+	}
+
+	logger := New(
+		WithLevel(logrus.WarnLevel),
+		WithFormatter(&logrus.JSONFormatter{}),
+		WithLogOptions(WithServiceName("first")),
+		WithLogOptions(WithServiceName("second")),
+	)
+	if logger.Level != logrus.WarnLevel {
+		t.Errorf("expected logger level to remain %s, got %s", logrus.WarnLevel, logger.Level)
+	}
+	if _, ok := logger.Formatter.(*logrus.JSONFormatter); !ok {
+		t.Errorf("expected JSON formatter, got %T", logger.Formatter)
+	}
+	_, span := otel.Tracer("test").Start(context.Background(), "serviceName")
+	if serviceName := logger.WithTracingContext(span).Data["service.name"]; serviceName != "second" {
+		t.Errorf("expected later log options to set service name to second, got %v", serviceName)
+	}
+}
+
 func TestLogger_WithTracingContext(t *testing.T) {
 	_, span := otel.Tracer("test").Start(context.Background(), "serviceName")
 	out := captureWithLogger(t, func(logger *Logger) {
@@ -232,7 +261,7 @@ func TestLogger_WithTracingContextAndAttributes(t *testing.T) {
 	attributeKeyCheck(t, data, "trace.attribute.test")
 }
 
-func attributeCheck[T constraints.Ordered](t *testing.T, data any, checkValue T) {
+func attributeCheck[T cmp.Ordered](t *testing.T, data any, checkValue T) {
 	if v, ok := data.(T); !ok {
 		t.Errorf("attribute was not found, incoming field %s", data)
 	} else {
@@ -268,9 +297,19 @@ func captureLog(t *testing.T, fn func(logger *logrus.Logger)) []byte {
 }
 
 func captureWithLogger(t *testing.T, fn func(logger *Logger)) []byte {
-	r, w, _ := os.Pipe()
 	logger := New(WithFormatter(&logrus.JSONFormatter{}))
+	return captureLogger(t, logger, fn)
+}
+
+func captureWithLogOptions(t *testing.T, options []LogOption, fn func(logger *Logger)) []byte {
+	logger := New(WithLogOptions(options...))
+	return captureLogger(t, logger, fn)
+}
+
+func captureLogger(t *testing.T, logger *Logger, fn func(logger *Logger)) []byte {
+	r, w, _ := os.Pipe()
 	logger.Out = w
+	logger.Formatter = &logrus.JSONFormatter{}
 	fn(logger)
 	err := w.Close()
 	if err != nil {
@@ -278,6 +317,14 @@ func captureWithLogger(t *testing.T, fn func(logger *Logger)) []byte {
 	}
 	out, _ := io.ReadAll(r)
 	return out
+}
+
+func restoreDefaultLogger(t *testing.T) {
+	t.Helper()
+	previousLogger := _logger
+	t.Cleanup(func() {
+		_logger = previousLogger
+	})
 }
 
 func logToMap(t *testing.T, out []byte) map[string]any {
@@ -297,5 +344,74 @@ func idCheck(t *testing.T, name string, value any, length int) {
 
 	} else {
 		t.Errorf("%s should be in the log", name)
+	}
+}
+
+func TestWithAttributePrefix_TrailingDot(t *testing.T) {
+	_, span := otel.Tracer("test").Start(context.Background(), "serviceName")
+	out := captureWithLogOptions(t, []LogOption{WithAttributes(attribute.String("test", "value")), WithAttributePrefix("testing.")}, func(logger *Logger) {
+		logger.WithTracingContext(span).Info("test")
+	})
+
+	data := logToMap(t, out)
+
+	if _, ok := data["testing.test"]; !ok {
+		t.Errorf("attribute with trimmed prefix was not found; expected key %q, data: %v", "testing.test", data)
+	}
+	if _, ok := data["testing..test"]; ok {
+		t.Errorf("unexpected key with double dot present: testing..test")
+	}
+}
+
+func TestNewWithLogOptions_AppliesOptions(t *testing.T) {
+	restoreDefaultLogger(t)
+	logger := NewWithLogOptions(WithServiceName("svc"), WithAttributes(attribute.String("foo", "bar")))
+	_, span := otel.Tracer("test").Start(context.Background(), "svc")
+	out := captureLogger(t, logger, func(logger *Logger) {
+		logger.WithTracingContext(span).Info("test")
+	})
+	data := logToMap(t, out)
+
+	if v, ok := data["service.name"].(string); !ok || v != "svc" {
+		t.Errorf("expected service.name=svc, got: %v", data["service.name"])
+	}
+
+	if v, ok := data["trace.attribute.foo"].(string); !ok || v != "bar" {
+		t.Errorf("expected trace.attribute.foo=bar, got: %v", data["trace.attribute.foo"])
+	}
+}
+
+func TestNew_WithLogOptionsBridgeHookPresence(t *testing.T) {
+	if logger := New(); len(logger.Hooks) != 0 {
+		t.Errorf("expected New without log options to have no bridge hook")
+	}
+
+	// Explicitly passing empty log options initializes the bridge by default.
+	if logger := New(WithLogOptions()); len(logger.Hooks) == 0 {
+		t.Errorf("expected otellogrus bridge hook to be added when log options are supplied")
+	}
+
+	// When bridge is disabled, there should be no hooks.
+	if logger := New(WithLogOptions(WithBridgeDisabled())); len(logger.Hooks) != 0 {
+		t.Errorf("expected no hooks when bridge is disabled")
+	}
+}
+
+func TestNew_WithLogOptionsDoesNotChangePackageDefaults(t *testing.T) {
+	restoreDefaultLogger(t)
+	NewWithLogOptions(WithTraceIDName("packageTraceID"), WithBridgeDisabled())
+
+	_, span := otel.Tracer("test").Start(context.Background(), "serviceName")
+	logger := New(WithLogOptions(WithTraceIDName("instanceTraceID"), WithBridgeDisabled()))
+	if _, ok := logger.WithTracingContext(span).Data["instanceTraceID"]; !ok {
+		t.Errorf("expected New logger to use its configured trace ID name")
+	}
+
+	defaultFields := AddTracingContext(span)
+	if _, ok := defaultFields["packageTraceID"]; !ok {
+		t.Errorf("expected New to leave the package default trace ID name unchanged")
+	}
+	if _, ok := defaultFields["instanceTraceID"]; ok {
+		t.Errorf("New logger options leaked into package default logger")
 	}
 }

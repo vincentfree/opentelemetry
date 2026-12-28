@@ -17,10 +17,12 @@ package otellogrus_test
 import (
 	"context"
 	"errors"
+
 	"github.com/sirupsen/logrus"
 	"github.com/vincentfree/opentelemetry/otellogrus"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace/noop"
 )
 
 func ExampleAddTracingContext() {
@@ -50,57 +52,131 @@ func ExampleAddTracingContextWithAttributes() {
 
 func ExampleWithAttributes() {
 	option := otellogrus.WithAttributes(attribute.String("test", "value"), attribute.Bool("isValid", true))
-	otellogrus.SetLogOptions(option)
+	logger := otellogrus.NewWithLogOptions(option)
 
 	tracer := otel.Tracer("otellogrus/example")
 	_, span := tracer.Start(context.Background(), "example-span")
 
-	logrus.WithFields(otellogrus.AddTracingContext(span)).Info("in case of a success")
+	logger.WithFields(otellogrus.AddTracingContext(span)).Info("in case of a success")
 
 	// or in the case of an error
 	err := errors.New("example error")
-	logrus.WithFields(otellogrus.AddTracingContext(span, err)).Info("in case of a failure")
+	logger.WithFields(otellogrus.AddTracingContext(span, err)).Info("in case of a failure")
 }
 
 func ExampleWithAttributePrefix() {
-	otellogrus.SetLogOptions(otellogrus.WithAttributePrefix("prefix"))
+	otellogrus.NewWithLogOptions(otellogrus.WithAttributePrefix("prefix"))
 	// use AddTracingContext or AddTracingContextWithAttributes
 }
 
 func ExampleWithServiceName() {
-	otellogrus.SetLogOptions(otellogrus.WithServiceName("example-service"))
+	otellogrus.NewWithLogOptions(otellogrus.WithServiceName("example-service"))
 	// use AddTracingContext or AddTracingContextWithAttributes
 }
 
-func ExampleWithSpanID() {
-	otellogrus.SetLogOptions(otellogrus.WithSpanID("span-id"))
+func ExampleWithSpanIDName() {
+	_ = otellogrus.NewWithLogOptions(otellogrus.WithSpanIDName("span-id"))
 	// use AddTracingContext or AddTracingContextWithAttributes
 }
 
-func ExampleWithTraceID() {
-	otellogrus.SetLogOptions(otellogrus.WithTraceID("trace-id"))
+func ExampleWithTraceIDName() {
+	_ = otellogrus.NewWithLogOptions(otellogrus.WithTraceIDName("trace-id"))
 	// use AddTracingContext or AddTracingContextWithAttributes
 }
 
 func ExampleSetLogOptions() {
 	option := otellogrus.WithAttributes(attribute.String("test", "value"), attribute.Bool("isValid", true))
 	// use of SetLogOptions
-	otellogrus.SetLogOptions(option)
+	logger := otellogrus.NewWithLogOptions(option)
 
-	// set up tracer
+	// set up a tracer
 	tracer := otel.Tracer("otellogrus/example")
 	_, span := tracer.Start(context.Background(), "example-span")
 
-	logrus.WithFields(otellogrus.AddTracingContext(span)).Info("in case of a success")
+	logger.WithFields(otellogrus.AddTracingContext(span)).Info("in case of a success")
 
 	// or in the case of an error
 	err := errors.New("example error")
-	logrus.WithFields(otellogrus.AddTracingContext(span, err)).Info("in case of a failure")
+	logger.WithFields(otellogrus.AddTracingContext(span, err)).Info("in case of a failure")
 }
 
 func ExampleNew() {
 	logger := otellogrus.New(otellogrus.WithLevel(logrus.ErrorLevel), otellogrus.WithFormatter(&logrus.JSONFormatter{}))
 	logger.Info("message")
+}
+
+func ExampleNewWithLogOptions() {
+	// Create a new logger with LogOptions
+	logger := otellogrus.NewWithLogOptions(
+		otellogrus.WithServiceName("example-service"),
+		otellogrus.WithAttributes(attribute.String("app", "example")),
+	)
+
+	// Set up tracer
+	tracer := otel.Tracer("otellogrus/example")
+	_, span := tracer.Start(context.Background(), "example-span")
+
+	// Log with tracing context
+	logger.WithTracingContext(span).Info("example message with OpenTelemetry bridge")
+}
+
+func ExampleWithBridgeDisabled() {
+	// Create a logger with the OpenTelemetry bridge disabled
+	logger := otellogrus.NewWithLogOptions(
+		otellogrus.WithBridgeDisabled(),
+		otellogrus.WithServiceName("example-service"),
+	)
+
+	// Set up tracer
+	tracer := otel.Tracer("otellogrus/example")
+	_, span := tracer.Start(context.Background(), "example-span")
+
+	// Log with tracing context (bridge is disabled, but tracing context is still added to logs)
+	logger.WithTracingContext(span).Info("example message with bridge disabled")
+}
+
+func Example_noopSpan() {
+	// Create a logger with default options
+	logger := otellogrus.NewWithLogOptions(
+		otellogrus.WithServiceName("example-service"),
+	)
+
+	// Use a noop span for demonstration
+	span := noop.Span{}
+
+	// Log with the noop span
+	logger.WithTracingContext(span).Info("example message with noop span")
+
+	// Log with attributes
+	attributes := []attribute.KeyValue{
+		attribute.String("exampleKey", "exampleValue"),
+	}
+	logger.WithTracingContextAndAttributes(span, attributes).Info("example with attributes and noop span")
+}
+
+func Example_openTelemetryBridge() {
+	// Create a logger with OpenTelemetry bridge enabled (default)
+	// The bridge sends logs to OpenTelemetry in the OTLP format
+	logger := otellogrus.NewWithLogOptions(
+		otellogrus.WithServiceName("example-service"),
+		// By default, the bridge uses a noop logger provider
+		// In a real application, you would configure this with your actual logger provider
+	)
+
+	// Set up tracer
+	tracer := otel.Tracer("otellogrus/example")
+	_, span := tracer.Start(context.Background(), "example-span")
+
+	// Log with tracing context - this will be sent to both the configured logrus output
+	// and to the OpenTelemetry backend via the bridge
+	logger.WithTracingContext(span).Info("example message with OpenTelemetry bridge")
+
+	// You can also log with additional attributes
+	attributes := []attribute.KeyValue{
+		attribute.String("http.method", "GET"),
+		attribute.String("http.url", "https://example.com"),
+	}
+	logger.WithTracingContextAndAttributes(span, attributes).Info("request processed")
 }
 
 func ExampleLogger_WithTracingContext() {
