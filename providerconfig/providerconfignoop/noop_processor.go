@@ -74,7 +74,7 @@ func (n noopLogProcessor) OnEmit(ctx context.Context, record *log.Record) error 
 	return nil
 }
 
-func (n noopLogProcessor) Enabled(ctx context.Context, record log.Record) bool {
+func (n noopLogProcessor) Enabled(_ context.Context, _ log.EnabledParameters) bool {
 	return true
 }
 

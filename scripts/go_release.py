@@ -8,6 +8,7 @@ import dataclasses
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Sequence
 
@@ -234,11 +235,33 @@ def validate_release_checkout(remote: str, root: Path) -> tuple[str, str]:
 def validate_modules(selected: Sequence[Candidate], root: Path) -> None:
     for candidate in selected:
         module_dir = root / candidate.module.path
-        for command in (("go", "build", "-v", "./..."), ("go", "test", "-v", "./...")):
-            print(f"$ {' '.join(command)}  (in {candidate.module.label})", flush=True)
-            result = subprocess.run(command, cwd=module_dir, check=False)
+        list_command = ("go", "list", "-f", '{{if eq .Name "main"}}main{{end}}', "./...")
+        listed = subprocess.run(
+            list_command, cwd=module_dir, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, check=False,
+        )
+        if listed.returncode:
+            detail = listed.stderr.strip() or listed.stdout.strip()
+            raise ReleaseError(f"{' '.join(list_command)} failed for {candidate.module.label}: {detail}")
+        if "main" in listed.stdout.splitlines():
+            with tempfile.TemporaryDirectory(prefix="go-release-build-") as build_dir:
+                build_command = ("go", "build", "-v", "-o", build_dir, "./...")
+                print(f"$ {' '.join(build_command)}  (in {candidate.module.label})", flush=True)
+                result = subprocess.run(build_command, cwd=module_dir, check=False)
+                if result.returncode:
+                    raise ReleaseError(f"{' '.join(build_command)} failed for {candidate.module.label}")
+        else:
+            build_command = ("go", "build", "-v", "./...")
+            print(f"$ {' '.join(build_command)}  (in {candidate.module.label})", flush=True)
+            result = subprocess.run(build_command, cwd=module_dir, check=False)
             if result.returncode:
-                raise ReleaseError(f"{' '.join(command)} failed for {candidate.module.label}")
+                raise ReleaseError(f"{' '.join(build_command)} failed for {candidate.module.label}")
+
+        test_command = ("go", "test", "-v", "./...")
+        print(f"$ {' '.join(test_command)}  (in {candidate.module.label})", flush=True)
+        result = subprocess.run(test_command, cwd=module_dir, check=False)
+        if result.returncode:
+            raise ReleaseError(f"{' '.join(test_command)} failed for {candidate.module.label}")
 
 
 def create_and_push_tags(selected: Sequence[Candidate], base_commit: str, remote: str, root: Path) -> None:
