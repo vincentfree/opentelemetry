@@ -275,7 +275,10 @@ def create_and_push_tags(selected: Sequence[Candidate], base_commit: str, remote
         for candidate in selected:
             tag = candidate.suggested_tag
             git(
-                "-c", "tag.gpgSign=false", "tag", "-a", tag, base_commit,
+                "-c", "tag.gpgSign=false",
+                "-c", "user.name=Vincent Free",
+                "-c", "user.email=vincentfree@outlook.com",
+                "tag", "-a", tag, base_commit,
                 "-m", f"Release {candidate.module.label} {tag}", cwd=root,
             )
             created.append(tag)
